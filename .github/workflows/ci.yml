@@ -24,6 +24,8 @@ jobs:
         run: dotnet restore NiceWallpaper.sln -p:Platform=x64
       - name: Build
         run: dotnet build NiceWallpaper.sln -c Release -p:Platform=x64 --no-restore
+      - name: Set the time zone expected by scheduling tests
+        run: Set-TimeZone -Id "Turkey Standard Time"
       - name: Test Core
         id: core-tests
         timeout-minutes: 6
