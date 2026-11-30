@@ -1,0 +1,47 @@
+name: Windows CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Restore
+        run: dotnet restore NiceWallpaper.sln -p:Platform=x64
+      - name: Build
+        run: dotnet build NiceWallpaper.sln -c Release -p:Platform=x64 --no-restore
+      - name: Set the time zone expected by scheduling tests
+        run: Set-TimeZone -Id "Turkey Standard Time"
+      - name: Test Core
+        id: core-tests
+        timeout-minutes: 6
+        run: dotnet test tests/NiceWP.Core.Tests/NiceWP.Core.Tests.csproj -c Release --no-build --blame-hang-timeout 3m --blame-hang-dump-type none
+      - name: Test Runtime
+        id: runtime-tests
+        if: ${{ !cancelled() && (steps.core-tests.outcome == 'success' || steps.core-tests.outcome == 'failure') }}
+        timeout-minutes: 6
+        run: dotnet test tests/NiceWP.Runtime.Tests/NiceWP.Runtime.Tests.csproj -c Release --no-build --logger "trx;LogFileName=runtime.trx" --blame-hang-timeout 3m --blame-hang-dump-type none
+      - name: Upload Runtime test diagnostics
+        if: ${{ !cancelled() && steps.runtime-tests.outcome == 'failure' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: nicewp-runtime-test-diagnostics
+          path: |
+            tests/NiceWP.Runtime.Tests/TestResults/runtime.trx
+            tests/NiceWP.Runtime.Tests/TestResults/**/Sequence_*.xml
+          if-no-files-found: warn
+          retention-days: 3
