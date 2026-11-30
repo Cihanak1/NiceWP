@@ -31,7 +31,17 @@ jobs:
         timeout-minutes: 6
         run: dotnet test tests/NiceWP.Core.Tests/NiceWP.Core.Tests.csproj -c Release --no-build --blame-hang-timeout 3m --blame-hang-dump-type none
       - name: Test Runtime
+        id: runtime-tests
         if: ${{ !cancelled() && (steps.core-tests.outcome == 'success' || steps.core-tests.outcome == 'failure') }}
         timeout-minutes: 6
-        run: dotnet test tests/NiceWP.Runtime.Tests/NiceWP.Runtime.Tests.csproj -c Release --no-build --blame-hang-timeout 3m --blame-hang-dump-type none
-
+        run: dotnet test tests/NiceWP.Runtime.Tests/NiceWP.Runtime.Tests.csproj -c Release --no-build --logger "trx;LogFileName=runtime.trx" --blame-hang-timeout 3m --blame-hang-dump-type none
+      - name: Upload Runtime test diagnostics
+        if: ${{ !cancelled() && steps.runtime-tests.outcome == 'failure' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: nicewp-runtime-test-diagnostics
+          path: |
+            tests/NiceWP.Runtime.Tests/TestResults/runtime.trx
+            tests/NiceWP.Runtime.Tests/TestResults/**/Sequence_*.xml
+          if-no-files-found: warn
+          retention-days: 3
